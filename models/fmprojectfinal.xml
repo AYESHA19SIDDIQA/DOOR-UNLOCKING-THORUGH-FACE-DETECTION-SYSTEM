@@ -1,0 +1,464 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.6//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_6.dtd'>
+<nta>
+	<declaration>// CHANNEL DECLARATIONS
+chan press, push, button_pressed, authenticated, not_authenticated, scanned, face_shown;
+chan leave;  // For exit event
+
+// CLOCKS
+clock x, y, z;
+
+// SYSTEM TIME PARAMETERS
+int system_time = 10;            // Simulated system time (0–24)
+const int open_hour = 9;
+const int close_hour = 17;
+
+// QUEUE CONTROL
+int[0,10] queue_count = 0;       // Number of students in the queue
+int[0,10] max_queue_size = 10;   // Max queue capacity
+
+// TIMING CONSTANTS
+int opening_time = 2;
+int opened_time = 5;
+int closing_time = 2;
+int scanning_time = 2;
+int authentication_time = 2;
+
+// PERSON TRACKING
+int[0,4] person_inside = 0;          // Number of people currently inside
+int[0,4] person_inside_check = 0;    // Internal tracking (limit check)
+
+// ID &amp; AUTHENTICATION
+int valid[4] = {1, 2, 3, 4};         // Valid ID pool
+int possible_values[6] = {0, 1, 2, 3, 4, 5};  // Random ID pool
+int random_index = -1;
+int id = 0;
+int i;                               // Loop variable
+
+// FLAGS
+bool closed = false;
+bool match = false;
+bool scanning = false;
+bool button = false;
+// Increment person count or add to queue if full
+int inc_person_inside() {
+    if (person_inside_check &lt; 3) {
+        person_inside_check = person_inside_check + 1;
+        person_inside = person_inside + 1;
+    } else if (queue_count &lt; max_queue_size) {
+        queue_count = queue_count + 1;
+    }
+    return person_inside;
+}
+
+// Decrement person count on exit
+int dec_person_inside() {
+    if (person_inside_check &gt; 0) {
+        person_inside_check = person_inside_check - 1;
+        person_inside = person_inside - 1;
+    }
+    return person_inside;
+}
+
+// Pure function to check if id is valid
+bool match_exists() {
+    for (i = 0; i &lt; 4; ++i) {
+        if (valid[i] == id) return true;
+    }
+    return false;
+}
+
+// Generate new random ID and update match status
+int generate_random_id() {
+    random_index = (random_index + 1) % 6;
+    id = possible_values[random_index];
+    match = match_exists();  // Sync match with new ID
+    return id;
+}
+
+// Check if current system time is within access window
+bool is_time_allowed(){
+    return system_time&gt;=open_hour &amp;&amp; system_time &lt; close_hour;
+}</declaration>
+	<template>
+		<name>QueueManager</name>
+		<location id="id0" x="-144" y="-42">
+			<name x="-154" y="-76">Idle</name>
+		</location>
+		<location id="id1" x="51" y="-255">
+			<name x="41" y="-289">CheckQueue</name>
+		</location>
+		<location id="id2" x="297" y="-34">
+			<name x="287" y="-68">MoveFromQueue</name>
+		</location>
+		<init ref="id0"/>
+		<transition id="id3">
+			<source ref="id1"/>
+			<target ref="id0"/>
+			<label kind="guard" x="-331" y="-289">queue_count == 0 || person_inside_check &gt;= 3</label>
+			<nail x="-204" y="-246"/>
+			<nail x="-204" y="-246"/>
+		</transition>
+		<transition id="id4">
+			<source ref="id2"/>
+			<target ref="id0"/>
+		</transition>
+		<transition id="id5">
+			<source ref="id1"/>
+			<target ref="id2"/>
+			<label kind="guard" x="69" y="-178">queue_count &gt; 0 &amp;&amp; person_inside_check &lt; 3</label>
+			<label kind="assignment" x="69" y="-144">queue_count = queue_count - 1,
+person_inside = person_inside + 1,
+person_inside_check++</label>
+		</transition>
+		<transition id="id6">
+			<source ref="id0"/>
+			<target ref="id1"/>
+			<label kind="synchronisation" x="-126" y="-165">leave?</label>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Door</name>
+		<declaration>// Place local declarations here.</declaration>
+		<location id="id7" x="-289" y="-238">
+			<name x="-306" y="-272">Closed</name>
+		</location>
+		<location id="id8" x="365" y="-255">
+			<name x="355" y="-289">Opening</name>
+			<label kind="invariant" x="382" y="-272">x&lt;=opening_time</label>
+		</location>
+		<location id="id9" x="-289" y="8">
+			<name x="-315" y="25">Closing</name>
+			<label kind="invariant" x="-315" y="42">x&lt;=closing_time</label>
+		</location>
+		<location id="id10" x="365" y="8">
+			<name x="297" y="17">Open</name>
+			<label kind="invariant" x="187" y="34">x &lt;= opened_time</label>
+		</location>
+		<location id="id11" x="331" y="-408">
+			<name x="365" y="-425">closed_but_button_pressed</name>
+			<label kind="invariant" x="263" y="-442">person_inside_check &gt; 0</label>
+		</location>
+		<init ref="id7"/>
+		<transition id="id12">
+			<source ref="id11"/>
+			<target ref="id8"/>
+			<label kind="guard" x="357" y="-357">scanning == false</label>
+			<label kind="synchronisation" x="374" y="-340">leave!</label>
+		</transition>
+		<transition id="id13">
+			<source ref="id7"/>
+			<target ref="id7"/>
+			<label kind="synchronisation" x="-408" y="-314">not_authenticated?</label>
+			<nail x="-340" y="-297"/>
+			<nail x="-340" y="-204"/>
+			<nail x="-340" y="-204"/>
+		</transition>
+		<transition id="id14">
+			<source ref="id8"/>
+			<target ref="id10"/>
+			<label kind="assignment" x="382" y="-59">x:=0</label>
+		</transition>
+		<transition id="id15">
+			<source ref="id7"/>
+			<target ref="id11"/>
+			<label kind="synchronisation" x="-93" y="-450">button_pressed?</label>
+			<label kind="assignment" x="-153" y="-365">dec_person_inside(),
+x:=0</label>
+			<nail x="-34" y="-416"/>
+			<nail x="229" y="-442"/>
+		</transition>
+		<transition id="id16">
+			<source ref="id9"/>
+			<target ref="id7"/>
+		</transition>
+		<transition id="id17">
+			<source ref="id10"/>
+			<target ref="id9"/>
+			<label kind="assignment" x="8" y="17">x:=0</label>
+		</transition>
+		<transition id="id18">
+			<source ref="id7"/>
+			<target ref="id8"/>
+			<label kind="synchronisation" x="0" y="-229">authenticated?</label>
+			<label kind="assignment" x="-34" y="-204">inc_person_inside(),
+x:=0</label>
+			<nail x="51" y="-238"/>
+		</transition>
+	</template>
+	<template>
+		<name>Face_Scanner</name>
+		<location id="id19" x="-238" y="42">
+			<name x="-248" y="8">initial</name>
+		</location>
+		<location id="id20" x="-68" y="-110">
+			<name x="-104" y="-170">face_scanning</name>
+			<label kind="invariant" x="-104" y="-153">y&lt;=scanning_time</label>
+		</location>
+		<location id="id21" x="195" y="-110">
+			<name x="204" y="-161">face_authenticating</name>
+			<label kind="invariant" x="204" y="-144">y&lt;=authentication_time</label>
+		</location>
+		<location id="id22" x="136" y="119">
+			<name x="77" y="128">authentication_successful</name>
+			<label kind="invariant" x="-170" y="85">y&lt;=(opening_time+opened_time+closing_time)</label>
+		</location>
+		<location id="id23" x="365" y="110">
+			<name x="355" y="76">authentication_failed</name>
+		</location>
+		<init ref="id19"/>
+		<transition id="id24">
+			<source ref="id19"/>
+			<target ref="id19"/>
+			<label kind="guard" x="-510" y="34">person_inside_check == 3</label>
+			<nail x="-332" y="-17"/>
+			<nail x="-332" y="85"/>
+		</transition>
+		<transition id="id25">
+			<source ref="id23"/>
+			<target ref="id19"/>
+			<label kind="synchronisation" x="59" y="152">scanned!</label>
+			<label kind="assignment" x="-110" y="178">scanning := false</label>
+			<nail x="263" y="178"/>
+			<nail x="110" y="280"/>
+			<nail x="-153" y="152"/>
+			<nail x="-161" y="144"/>
+		</transition>
+		<transition id="id26">
+			<source ref="id22"/>
+			<target ref="id19"/>
+			<label kind="synchronisation" x="-110" y="17">scanned!</label>
+			<label kind="assignment" x="-220" y="42">scanning := false</label>
+		</transition>
+		<transition id="id27">
+			<source ref="id21"/>
+			<target ref="id22"/>
+			<label kind="guard" x="42" y="-51">match == true</label>
+			<label kind="synchronisation" x="68" y="-68">authenticated!</label>
+			<label kind="assignment" x="144" y="-43">y:=0</label>
+		</transition>
+		<transition id="id28">
+			<source ref="id21"/>
+			<target ref="id23"/>
+			<label kind="guard" x="263" y="-76">match == false</label>
+			<label kind="synchronisation" x="272" y="-59">not_authenticated!</label>
+		</transition>
+		<transition id="id29">
+			<source ref="id20"/>
+			<target ref="id21"/>
+			<label kind="guard" x="0" y="-136">is_time_allowed()</label>
+			<label kind="assignment" x="-8" y="-102">match_exists()</label>
+		</transition>
+		<transition id="id30">
+			<source ref="id19"/>
+			<target ref="id20"/>
+			<label kind="synchronisation" x="-212" y="-85">face_shown?</label>
+			<label kind="assignment" x="-187" y="-68">y:=0,
+scanning := true</label>
+		</transition>
+	</template>
+	<template>
+		<name>Scanning_Interface</name>
+		<location id="id31" x="-117" y="26">
+			<name x="-195" y="-8">idle</name>
+		</location>
+		<location id="id32" x="144" y="25">
+			<name x="134" y="-9">Active</name>
+		</location>
+		<init ref="id31"/>
+		<transition id="id33">
+			<source ref="id31"/>
+			<target ref="id31"/>
+			<label kind="guard" x="-177" y="-80">button == true</label>
+			<nail x="-195" y="-119"/>
+			<nail x="-204" y="119"/>
+		</transition>
+		<transition id="id34">
+			<source ref="id32"/>
+			<target ref="id31"/>
+			<label kind="synchronisation" x="-8" y="76">scanned?</label>
+			<nail x="17" y="76"/>
+		</transition>
+		<transition id="id35">
+			<source ref="id31"/>
+			<target ref="id32"/>
+			<label kind="synchronisation" x="-17" y="-42">face_shown!</label>
+			<label kind="assignment" x="-76" y="0">generate_random_id()</label>
+			<nail x="17" y="-25"/>
+		</transition>
+	</template>
+	<template>
+		<name>Button</name>
+		<location id="id36" x="221" y="25">
+			<name x="211" y="-9">Pressed</name>
+			<label kind="invariant" x="145" y="51">z&lt;=(opening_time+opened_time+closing_time)</label>
+		</location>
+		<location id="id37" x="-110" y="0">
+			<name x="-188" y="-34">Not_Pressed</name>
+		</location>
+		<init ref="id37"/>
+		<transition id="id38">
+			<source ref="id37"/>
+			<target ref="id37"/>
+			<label kind="guard" x="-212" y="85">scanning==true</label>
+			<nail x="-144" y="77"/>
+			<nail x="-144" y="77"/>
+			<nail x="-229" y="0"/>
+			<nail x="-229" y="0"/>
+		</transition>
+		<transition id="id39">
+			<source ref="id36"/>
+			<target ref="id37"/>
+			<label kind="assignment" x="-17" y="136">button := false</label>
+			<nail x="25" y="136"/>
+		</transition>
+		<transition id="id40">
+			<source ref="id37"/>
+			<target ref="id36"/>
+			<label kind="guard" x="8" y="-127">scanning==false</label>
+			<label kind="synchronisation" x="8" y="-110">button_pressed!</label>
+			<label kind="assignment" x="17" y="-144">button := true,
+z:=0</label>
+			<nail x="59" y="-68"/>
+		</transition>
+	</template>
+	<system>// Place template instantiations here.
+Process0 = Door();
+Process1 = Face_Scanner();
+Process2 = Scanning_Interface();
+Process3 = Button();
+Process4 = QueueManager();
+// List one or more processes to be composed into a system.
+system Door,Face_Scanner,Scanning_Interface,Button,QueueManager;
+</system>
+	<queries>
+		<query>
+			<formula>A[] person_inside &lt;= 3
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:05 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] not deadlock</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:33:43 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] queue_count &lt;= max_queue_size
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:09 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] (system_time &lt; open_hour || system_time &gt;= close_hour) imply closed == true
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:11 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A&lt;&gt; (queue_count &gt; 0) imply (person_inside &gt; 0)
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:16 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A&lt;&gt; person_inside &lt; 3
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:19 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] (person_inside_check &lt; 3 imply (person_inside_check &gt; 0 || queue_count &lt; max_queue_size))</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:20 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] (id &gt;= 0 &amp;&amp; id &lt;= 5 &amp;&amp; !(valid[0] == id || valid[1] == id || valid[2] == id || valid[3] == id)) imply match == false</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:22 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] id&gt;=0 &amp;&amp; id&lt;=5</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:24 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] closed == true &amp;&amp; system_time &lt; open_hour imply closed
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:28 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] is_time_allowed() == false imply closed == true
+
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:29 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] closed == true imply person_inside == 0
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:33 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A[] not (Door.Open &amp;&amp; Face_Scanner.authentication_failed)</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:32 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A&lt;&gt; (Face_Scanner.authentication_successful imply Door.Open)</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:35 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>A&lt;&gt; (scanning==false &amp;&amp; Button.Pressed imply Door.Open)</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:38 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>E&lt;&gt; (Door.Open)
+</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:36 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>E&lt;&gt; (Scanning_Interface.Active &amp;&amp; (Face_Scanner.face_scanning || Face_Scanner.face_authenticating || Face_Scanner.authentication_successful || Face_Scanner.authentication_failed))</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:40 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>E&lt;&gt; (Scanning_Interface.Active imply Face_Scanner.face_authenticating)</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:42 +0500">
+			</result>
+		</query>
+		<query>
+			<formula>E&lt;&gt; (Face_Scanner.initial &amp;&amp; Button.Pressed imply Door.Open)</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2025-05-15 09:22:44 +0500">
+			</result>
+		</query>
+		<query>
+			<formula/>
+			<comment/>
+		</query>
+	</queries>
+</nta>
