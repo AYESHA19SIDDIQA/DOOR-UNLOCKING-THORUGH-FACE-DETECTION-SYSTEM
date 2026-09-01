@@ -65,7 +65,3 @@ To run and verify the models included in this repository:
 | **Response**| `A<> (Face_Scanner.authentication_successful imply Door.Open)` | Successful scan eventually leads to door opening. | ✅ Passed |
 
 ---
-
-## 🖼 System Architecture & Automata
-
-*(Optional: Insert screenshots or export diagrams of your state machines here)*
