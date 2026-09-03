@@ -9,12 +9,6 @@ An automated access control system verified using formal methods (UPPAAL). The s
 * **Course:** SE320 - Formal Methods
 * **Class:** BESE 13B
 * **Institution:** Department of Computing, SEECS - NUST
-
-### Project Team
-* **Ayesha Siddiqa** (CMS ID: 407198)
-* **Amna Ahmed** (CMS ID: 408099)
-* **Navaal Iqbal** (CMS ID: 409977)
-
 ---
 
 ## 📌 Project Overview
